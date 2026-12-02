@@ -95,8 +95,6 @@ from StarV.spec.dProbStarTL import (
     _RightBracket_,
 )
 
-
-
 class ExpandedFormula(object):
     """
     Expand a temporal logic formula into a time-indexed expression tree.
@@ -119,6 +117,8 @@ class ExpandedFormula(object):
         Args:
             formula: Formula object or formula token list.
             T: reachable sequence length
+
+        Used for: formula expansion.
         """
 
         if isinstance(formula, Formula):
@@ -144,16 +144,22 @@ class ExpandedFormula(object):
         self.F = self.expr
 
     def print(self):
+        """Used for: printing the expanded formula."""
         print(self)
 
     def __str__(self):
+        """Used for: printing the expanded formula."""
         return self.format_expression(self.expr)
 
     def print_format(self, expr, parent_op=None):
+        """Used for: printing the expanded formula."""
         return self.format_expression(expr, parent_op)
 
     def format_expression(self, expr, parent_op=None):
-        """Return a readable string for an expanded expression tree."""
+        """Return a readable string for an expanded expression tree.
+
+        Used for: printing the expanded formula.
+        """
         op = expr[0]
         if op == 'AP':
             predicate = expr[1]
@@ -188,6 +194,7 @@ class ExpandedFormula(object):
         return text
 
     def get_outer_operator(self):
+        """Used for: formula expansion, printing the expanded formula."""
         if len(self.formula_tokens) < 2:
             return None
         if not isinstance(self.formula_tokens[1], _LeftBracket_):
@@ -217,6 +224,8 @@ class ExpandedFormula(object):
             Each tree node is either ('AP', predicate) or
             (op, [sub_expr1, sub_expr2, ...]), where op is 'NOT',
             'AND', or 'OR' and chid_expr is a nested expression tree.
+
+            Used for: formula expansion.
         '''
         expr_terms = []
         bool_ops = []
@@ -334,7 +343,10 @@ class ExpandedFormula(object):
         return (op, valid_expr_terms)
 
     def expand_subformula(self, tokens, start_index, end):
-        """Return the single term or bracketed subformula that starts at start_index."""
+        """Return the single term or bracketed subformula that starts at start_index.
+
+        Used for: formula expansion.
+        """
         if isinstance(tokens[start_index], _LeftBracket_):
             right_bracket_index = self.match_right_loop_id(tokens, start_index)
             if right_bracket_index >= end:
@@ -343,7 +355,10 @@ class ExpandedFormula(object):
         return Formula(tokens).getSubFormula(start_index, start_index + 1), start_index + 1
 
     def UNTIL_expand(self, left_expr, right_tokens, until_op, time_offset):
-        """Expand p1 U_[a,b] p2 into an OR over all possible witness times."""
+        """Expand p1 U_[a,b] p2 into an OR over all possible witness times.
+
+        Used for: formula expansion.
+        """
 
         assert isinstance(until_op, _UNTIL_), 'error: input should be an UNTIL operator'
         assert isinstance(right_tokens, list), 'error: right_tokens should be a list'
@@ -368,13 +383,17 @@ class ExpandedFormula(object):
 
     @staticmethod
     def get_time_range(temporal_operator):
+        """Used for: formula expansion."""
         end_time = getattr(temporal_operator, 'end_time', None)
         if end_time is None or end_time == float('inf'):
             raise RuntimeError('only bounded temporal intervals can be expanded')
         return range(temporal_operator.start_time, end_time + 1)
 
     def shift_time(self, expr, time_offset):
-        """Return a copy of expr with every atomic predicate shifted in time."""
+        """Return a copy of expr with every atomic predicate shifted in time.
+
+        Used for: formula expansion.
+        """
         op = expr[0]
         if op == 'AP':
             predicate = expr[1]
@@ -396,12 +415,16 @@ class ExpandedFormula(object):
         return (op, shifted_subformula)
 
     def isvalid_time(self, time_idx):
-        """Return False when time_idx is outside the reachable sequence."""
+        """Return False when time_idx is outside the reachable sequence.
+
+        Used for: formula expansion.
+        """
         if time_idx < 0:
             return False
         return self.T is None or time_idx < self.T
 
     def match_right_loop_id(self, tokens, left_index):
+        """Used for: formula expansion."""
         if left_index >= len(tokens) or not isinstance(tokens[left_index], _LeftBracket_):
             raise RuntimeError('left_index must point to a left bracket')
 
@@ -427,6 +450,7 @@ class GetRobustnessInterval(object):
     """Compute robustness intervals for expanded StarTL formulas."""
 
     def __init__(self, R, lp_solver='linprog', strict_errors=False):
+        """Used for: robustness interval."""
         if not isinstance(R, (list, tuple)):
             raise RuntimeError('R should be a reachable set sequence stored as a list or tuple')
         self.R = R
@@ -434,11 +458,17 @@ class GetRobustnessInterval(object):
         self.strict_errors = strict_errors
 
     def isEmptyRobustnessInterval(self, interval):
-        """Return True when a subformula has no usable robustness interval."""
+        """Return True when a subformula has no usable robustness interval.
+
+        Used for: robustness interval.
+        """
         return interval is None or interval[0] is None or interval[1] is None
 
     def getStarRange(self, reachable_set, index):
-        """Compute one Star range, retrying numerical linprog failures with Gurobi."""
+        """Compute one Star range, retrying numerical linprog failures with Gurobi.
+
+        Used for: robustness interval.
+        """
         try:
             return (
                 reachable_set.getMin(index, self.lp_solver),
@@ -469,6 +499,8 @@ class GetRobustnessInterval(object):
 
         Returns:
             (rho_lb, rho_ub): robustness interval of the expanded formula.
+
+        Used for: robustness interval.
         '''
         if isinstance(expanded_formula, ExpandedFormula):
             expr = expanded_formula.expr
@@ -480,7 +512,10 @@ class GetRobustnessInterval(object):
         return self.getExpandedRobustnessInterval(expr)
 
     def getExpandedRobustnessInterval(self, expr):
-        """Recursively compute the robustness interval of an expanded expression."""
+        """Recursively compute the robustness interval of an expanded expression.
+
+        Used for: robustness interval.
+        """
         if isinstance(expr, ExpandedFormula):
             expr = expr.expr
         if not isinstance(expr, tuple) or len(expr) != 2:
@@ -532,7 +567,10 @@ class GetRobustnessInterval(object):
         raise RuntimeError('unsupported expanded formula operator: {}'.format(op))
 
     def getAtomicRobustnessInterval(self, predicate):
-        """Compute min/max of atomic robustness b - A*x[t] over reachable set R[t]."""
+        """Compute min/max of atomic robustness b - A*x[t] over reachable set R[t].
+
+        Used for: robustness interval.
+        """
         if not isinstance(predicate, AtomicPredicate):
             raise RuntimeError('Missing an AtomicPredicate')
 
@@ -582,6 +620,7 @@ class GetSatisfactionFraction(object):
             self, R, expanded_formula, num_samples=10000, lp_solver='linprog',
             error=1e-10, method=None, seed=None, burn_in=None, thinning=1,
             compute_exact_robustness=False, compute_region_balls=False):
+        """Used for: robustness interval, exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation."""
         if not isinstance(R,list):
             raise RuntimeError('R should be a reachable set sequence as a list')
         if not isinstance(num_samples, int) or num_samples < 1:
@@ -606,7 +645,10 @@ class GetSatisfactionFraction(object):
         self.compute_region_balls = compute_region_balls
 
     def getBaseStar(self):
-        """Return R[0], the input Star defining the base predicate space."""
+        """Return R[0], the input Star defining the base predicate space.
+
+        Used for: exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation.
+        """
         base_star = self.R[0]
         if isinstance(base_star, tuple):
             base_star = list(base_star)
@@ -619,7 +661,10 @@ class GetSatisfactionFraction(object):
         return base_star
 
     def getSatisfactionFraction(self):
-        """Compute the fraction of the feasible predicate space satisfying a TL formula."""
+        """Compute the fraction of the feasible predicate space satisfying a TL formula.
+
+        Used for: robustness interval, exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation.
+        """
         expr = self.expanded_formula.expr # exapnded expression tree of the temporal logic formula
 
         robustness_interval = GetRobustnessInterval(self.R, self.lp_solver)
@@ -687,7 +732,9 @@ class GetSatisfactionFraction(object):
         return result
 
     def shouldComputeRegionBalls(self, result):
-        """Run Chebyshev balls only for unresolved boundary mixed cases."""
+        """Run Chebyshev balls only for unresolved boundary mixed cases.
+
+        """
         if not self.compute_region_balls:
             return False
         lower_bound = result.get('rho_lb')
@@ -706,7 +753,10 @@ class GetSatisfactionFraction(object):
         return fraction <= self.error or fraction >= 1.0 - self.error
 
     def addExactRobustnessInterval(self, result):
-        """Attach exact formula robustness interval if the MILP solve succeeds."""
+        """Attach exact formula robustness interval if the MILP solve succeeds.
+
+        Used for: exact robustness interval (MILP).
+        """
         try:
             exact_lb, exact_ub = self.computeExactRobustnessInterval()
             result['exact_rho_lb'] = exact_lb
@@ -717,7 +767,10 @@ class GetSatisfactionFraction(object):
             result['exact_rho_error'] = str(error)
 
     def computeExactRobustnessInterval(self, expr=None):
-        """Compute exact min/max robustness of the expanded formula by MILP."""
+        """Compute exact min/max robustness of the expanded formula by MILP.
+
+        Used for: exact robustness interval (MILP).
+        """
         if expr is None:
             expr = self.expanded_formula.expr
         base_star = self.getBaseStar()
@@ -729,7 +782,10 @@ class GetSatisfactionFraction(object):
     def optimizeFormulaRobustnessMILP(
             self, expr, base_star, base_A, base_b, minimize=True,
             return_alpha=False):
-        """Optimize one formula robustness expression over the base predicate polytope."""
+        """Optimize one formula robustness expression over the base predicate polytope.
+
+        Used for: exact robustness interval (MILP), Chebyshev-ball computation.
+        """
         try:
             import gurobipy as gp
             from gurobipy import GRB
@@ -782,7 +838,10 @@ class GetSatisfactionFraction(object):
     def addFormulaRobustnessMILP(
             self, model, gp, GRB, expr, base_star, base_A, base_b,
             alpha_vars, bounds_cache, node_count):
-        """Add MILP constraints for rho_expr(alpha) and return its variable."""
+        """Add MILP constraints for rho_expr(alpha) and return its variable.
+
+        Used for: exact robustness interval (MILP), Chebyshev-ball computation.
+        """
         op, subformulas = expr
         rho_lb, rho_ub = self.getFormulaRobustnessBounds(
             expr,
@@ -862,7 +921,10 @@ class GetSatisfactionFraction(object):
         raise RuntimeError('Unknown expanded expression operator {}'.format(op))
 
     def getFormulaRobustnessBounds(self, expr, base_star, base_A, base_b, bounds_cache):
-        """Return conservative finite bounds for rho_expr(alpha), used by MILP big-M."""
+        """Return conservative finite bounds for rho_expr(alpha), used by MILP big-M.
+
+        Used for: exact robustness interval (MILP), Chebyshev-ball computation.
+        """
         cache_key = id(expr)
         if cache_key in bounds_cache:
             return bounds_cache[cache_key]
@@ -923,7 +985,10 @@ class GetSatisfactionFraction(object):
         return bounds
 
     def getAtomicRobustnessAffine(self, base_star, atomic_predicate):
-        """Return const, coeff for rho_AP(alpha) = const + coeff @ alpha."""
+        """Return const, coeff for rho_AP(alpha) = const + coeff @ alpha.
+
+        Used for: exact robustness interval (MILP), Chebyshev-ball computation.
+        """
         if not isinstance(atomic_predicate, AtomicPredicate):
             raise RuntimeError('Missing an AtomicPredicate')
 
@@ -953,7 +1018,10 @@ class GetSatisfactionFraction(object):
         return const, coeff
 
     def isFeasibleConstraint(self, A, b):
-        """Check feasibility of a linear predicate-space constraint system."""
+        """Check feasibility of a linear predicate-space constraint system.
+
+        Used for: exact satisfaction fraction.
+        """
         try:
             self.findFeasiblePoint(A, b, feasibility_tol=self.error)
         except Exception:
@@ -965,6 +1033,8 @@ class GetSatisfactionFraction(object):
 
         The shared base Star is R[0]. This is for reachable sequences whose time-step Stars share the same
         original predicate variable alpha.
+
+        Used for: exact satisfaction fraction.
         """
         base_star = self.getBaseStar()
         base_A, base_b = self.getBasePredicateConstraints(base_star)
@@ -985,7 +1055,10 @@ class GetSatisfactionFraction(object):
         return min(1.0, max(0.0, fraction))
 
     def evaluateFormulaVolumeExact(self, base_star, exprs, base_A, base_b):
-        """Compute volume of region satisfying a conjunction of expression trees."""
+        """Compute volume of region satisfying a conjunction of expression trees.
+
+        Used for: exact satisfaction fraction.
+        """
         if len(exprs) == 0:
             volume = self.computeBaseVolumeByHalfspace(base_A, base_b)
             return 0.0 if volume is None else volume
@@ -1042,7 +1115,10 @@ class GetSatisfactionFraction(object):
         raise RuntimeError('Unknown expanded expression operator {}'.format(op))
 
     def computeSatFractionSampling(self):
-        """Estimate satisfaction fraction by hit-and-run samples in base alpha space."""
+        """Estimate satisfaction fraction by hit-and-run samples in base alpha space.
+
+        Used for: sampling satisfaction fraction.
+        """
         base_star = self.getBaseStar()
         base_A, base_b = self.getBasePredicateConstraints(base_star)
         samples_base= self.hitAndRunSampling(base_A,base_b, num_samples=self.num_samples,seed=self.seed,burn_in=self.burn_in,thinning=self.thinning,feasibility_tol=self.error) #generates random samples of the Star predicate variables alpha from the base polytope
@@ -1062,9 +1138,526 @@ class GetSatisfactionFraction(object):
         }
 
     def computeChebyshevRegionBounds(self):
-        """Certify lower volume-fraction bounds for satisfaction and violation regions."""
-        base_star = self.getBaseStar()
-        base_A, base_b = self.getBasePredicateConstraints(base_star)
+        """Certify lower volume-fraction bounds for satisfaction and violation regions.
+
+        Delegates to GetChebyshevRegionBound, built at call time so it sees the
+        current R (e.g. the RNN shared-predicate trace) and getBaseStar override.
+
+        """
+        return GetChebyshevRegionBound(self).computeChebyshevRegionBounds()
+
+    def evaluateFormulaVolumeSampling(self, base_star, expr, samples):
+        """Evaluate an expanded formula tree on predicate-space samples.
+
+        Used for: sampling satisfaction fraction.
+        """
+        op, subformulas = expr
+
+        if op == 'AP':
+            C, d = self.getAtomicPredicateConstraints(base_star, subformulas)
+            if C is None or d is None:
+                return np.zeros(samples.shape[0], dtype=bool)
+            return np.all(
+                C @ samples.T <= d[:, np.newaxis] + self.error,
+                axis=0
+            )
+
+        values= []
+        for sub_expr in subformulas:
+            value = self.evaluateFormulaVolumeSampling(base_star, sub_expr, samples)
+            values.append(value)
+
+        if op == 'NOT':
+            if len(values) != 1:
+                raise RuntimeError('NOT operator should have exactly one subformula')
+            return np.logical_not(values[0])
+        if op == 'AND':
+            return np.logical_and.reduce(values)
+        if op == 'OR':
+            return np.logical_or.reduce(values)
+        raise RuntimeError('Unknown expanded expression operator {}'.format(op))
+
+    def computeBaseVolumeByHalfspace(self, A, b):
+        """Deterministically compute low-dimensional polytope volume from halfspaces.
+
+        Used for: exact satisfaction fraction.
+        """
+        A = np.asarray(A, dtype=float)
+        b = np.asarray(b, dtype=float).reshape(-1)
+        n_vars = A.shape[1]
+        error = getattr(self, 'error', 1e-10)
+
+        if n_vars == 0:
+            return 1.0
+        if n_vars == 1:
+            lower = -np.inf
+            upper = np.inf
+            for row, bound in zip(A[:, 0], b):
+                if abs(row) <= error:
+                    if bound < -error:
+                        return 0.0
+                elif row > 0.0:
+                    upper = min(upper, bound / row)
+                else:
+                    lower = max(lower, bound / row)
+            if not np.isfinite(lower) or not np.isfinite(upper):
+                return None
+            return max(0.0, upper - lower)
+
+        try:
+            interior_point = self.findFeasiblePoint(A, b, feasibility_tol=error)
+        except RuntimeError:
+            return 0.0
+
+        slack = b - A @ interior_point
+        if np.min(slack) <= error:
+            return None
+
+        halfspaces = np.hstack((A, -b.reshape(-1, 1)))
+        try:
+            intersections = HalfspaceIntersection(halfspaces, interior_point).intersections
+            if intersections.shape[0] <= n_vars:
+                return 0.0
+            return float(ConvexHull(intersections).volume)
+        except (QhullError, ValueError, RuntimeError):
+            return None
+
+    def getAtomicPredicateConstraints(self, base_star, atomic_predicate):
+        """Used for: exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation."""
+        if not isinstance(atomic_predicate, AtomicPredicate):
+            raise RuntimeError('Missing an AtomicPredicate')
+
+        time_idx = 0 if atomic_predicate.t is None else atomic_predicate.t
+
+        if time_idx < 0 or time_idx >= len(self.R):
+            raise RuntimeError('invalid time t={}'.format(time_idx))
+
+        current_set = self.R[time_idx]
+        context = 'reachable set at time {}'.format(time_idx)
+        if isinstance(current_set, tuple):
+            current_set = list(current_set)
+        if isinstance(current_set, list):
+            if len(current_set) == 0:
+                return None, None
+            if len(current_set) != 1:
+                raise RuntimeError(
+                    '{} supports one Star set per time step'.format(context)
+                )
+            current_set = current_set[0]
+
+        if not isinstance(current_set, Star):
+            return None, None
+        assert current_set.nVars == base_star.nVars, (
+            'reachable set at time {} does not use the shared alpha dimension'
+            .format(time_idx)
+        )
+
+        C = np.matmul(
+            atomic_predicate.A.reshape(1, -1),
+            current_set.V[:, 1:]
+        ).reshape(1, -1)
+        d = atomic_predicate.b - np.matmul(
+            atomic_predicate.A.reshape(1, -1),
+            current_set.V[:, 0]
+        )
+        d = d.reshape(-1)
+
+        if len(current_set.C) != 0:
+            C = np.vstack((C, current_set.C))
+            d = np.hstack((d, current_set.d))
+
+        return C, d
+
+    def getBasePredicateConstraints(self, base_star):
+        """Used for: exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation."""
+        base_A = []
+        base_b = []
+        if len(base_star.C) != 0:
+            base_A.append(np.asarray(base_star.C, dtype=float))
+            base_b.append(np.asarray(base_star.d, dtype=float).reshape(-1))
+        base_A.append(np.eye(base_star.nVars))
+        base_b.append(np.asarray(base_star.pred_ub, dtype=float).reshape(-1))
+        base_A.append(-np.eye(base_star.nVars))
+        base_b.append(-np.asarray(base_star.pred_lb, dtype=float).reshape(-1))
+        base_A = np.vstack(base_A)
+        base_b = np.hstack(base_b)
+        return base_A, base_b
+
+    def findFeasiblePoint(self, A, b, feasibility_tol=None):
+        """Find a feasible point inside the polytope.
+
+        Used for: exact satisfaction fraction, sampling satisfaction fraction.
+        """
+        if feasibility_tol is None:
+            feasibility_tol = self.error
+        A = np.asarray(A, dtype=float)
+        b = np.asarray(b, dtype=float).reshape(-1)
+        m, n = A.shape
+        row_norm = np.linalg.norm(A, axis=1)
+        objective = np.hstack((np.zeros(n), -1.0))
+        A_ub = np.hstack((A, row_norm.reshape(m, 1)))
+        bounds = [(None, None)] * n + [(0.0, None)]
+        res = linprog(objective, A_ub=A_ub, b_ub=b, bounds=bounds, method='highs')
+        if res.success and np.all(A @ res.x[:n] <= b + feasibility_tol):
+            return res.x[:n]
+
+        res = linprog(
+            np.zeros(n),
+            A_ub=A,
+            b_ub=b,
+            bounds=[(None, None)] * n,
+            method='highs'
+        )
+        if res.success and np.all(A @ res.x <= b + feasibility_tol):
+            return res.x
+        raise RuntimeError('could not find a feasible point in shared predicate space')
+
+    def hitAndRunSampling(self, A, b, num_samples=None, seed=None, burn_in=None, thinning=None,
+            feasibility_tol=None):
+        """ Uniform hit-and-run sampler for bounded polytopes A*alpha <= b.
+            step 1. Find one feasible starting point alpha_0 inside the polytope.
+            step 2. Pick a random direction (u) through the current point.
+            step 3. Find the interval of lambda values that keeps the point inside the polytope: A alpha_k + lambda A u <= b
+            step 4. Sample random point uniformly on that interval and move to the next point.
+            step 5. Repeat steps 2-4.
+            step 6. Discard the first burn_in steps.
+            step 7. Keep every thinning-th sample.
+
+            Used for: sampling satisfaction fraction.
+            """
+        if num_samples is None:
+            num_samples = self.num_samples
+        if seed is None:
+            seed = self.seed
+        if thinning is None:
+            thinning = self.thinning
+        if feasibility_tol is None:
+            feasibility_tol = self.error
+
+        A = np.asarray(A, dtype=float)
+        b = np.asarray(b, dtype=float).reshape(-1)
+        if A.ndim != 2:
+            raise RuntimeError('A should be a 2D numpy array')
+        if A.shape[0] != b.shape[0]:
+            raise RuntimeError('A and b should have the same number of constraints')
+        A, b = self.normalizeLinearConstraints(A, b, feasibility_tol)
+
+        n_vars = A.shape[1]
+        if n_vars == 0:
+            return np.zeros((num_samples, 0))
+
+        rng = np.random.default_rng(seed)
+        alpha = self.findFeasiblePoint(A, b, feasibility_tol=feasibility_tol)  # step 1: find a feasible starting point
+        if burn_in is None:
+            burn_in = max(100, 10 * n_vars)
+        if burn_in < 0:
+            raise RuntimeError('burn_in should be nonnegative')
+
+        samples = []
+        total_steps = burn_in + num_samples * thinning
+        for step in range(total_steps): # step 5: Repeat
+            direction = rng.normal(size=n_vars) # step 2: pick a random direction
+            direction_norm = np.linalg.norm(direction)
+            while direction_norm == 0.0:
+                direction = rng.normal(size=n_vars)
+                direction_norm = np.linalg.norm(direction)
+            direction = direction / direction_norm
+
+            lambda_lower, lambda_upper = self.getLineInterval(
+                A,
+                b,
+                alpha,
+                direction,
+                feasibility_tol=feasibility_tol
+            )
+
+            alpha = alpha + rng.uniform(lambda_lower, lambda_upper) * direction # step 4: sample random point uniformly on that interval and move to the next point
+            if step >= burn_in and (step - burn_in) % thinning == 0: # step 6: Discard the first burn_in steps and step 7: Keep every thinning-th sample
+                samples.append(alpha.copy())
+
+        return np.asarray(samples[:num_samples])
+
+    def normalizeLinearConstraints(self, A, b, feasibility_tol=None):
+        """Normalize rows of A*alpha <= b without changing the polytope.
+
+        Used for: sampling satisfaction fraction, Chebyshev-ball computation.
+        """
+        if feasibility_tol is None:
+            feasibility_tol = self.error
+
+        A = np.asarray(A, dtype=float)
+        b = np.asarray(b, dtype=float).reshape(-1)
+        if A.ndim != 2:
+            raise RuntimeError('A should be a 2D numpy array')
+        if A.shape[0] != b.shape[0]:
+            raise RuntimeError('A and b should have the same number of constraints')
+
+        row_norm = np.linalg.norm(A, axis=1)
+        nonzero_rows = row_norm > feasibility_tol
+        zero_rows = np.logical_not(nonzero_rows)
+        if np.any(zero_rows) and np.any(b[zero_rows] < -feasibility_tol):
+            raise RuntimeError('linear constraint system contains infeasible zero rows')
+        if not np.any(nonzero_rows):
+            return np.zeros((0, A.shape[1])), np.zeros(0)
+
+        normalized_A = A[nonzero_rows] / row_norm[nonzero_rows, np.newaxis]
+        normalized_b = b[nonzero_rows] / row_norm[nonzero_rows]
+        return normalized_A, normalized_b
+
+    def getLineInterval(self, A, b, alpha, direction, feasibility_tol=None):
+        """Return the feasible lambda interval for alpha + lambda * direction.
+
+        Used for: sampling satisfaction fraction.
+        """
+        if feasibility_tol is None:
+            feasibility_tol = self.error
+
+        A_u = A @ direction
+        right_side = b - A @ alpha
+        lambda_lower = -np.inf
+        lambda_upper = np.inf
+
+        positive = A_u > feasibility_tol
+        negative = A_u < -feasibility_tol
+        if np.any(positive):
+            lambda_upper = min(lambda_upper, np.min(right_side[positive] / A_u[positive]))
+        if np.any(negative):
+            lambda_lower = max(lambda_lower, np.max(right_side[negative] / A_u[negative]))
+        if not np.isfinite(lambda_lower) or not np.isfinite(lambda_upper):
+            raise RuntimeError('hit-and-run requires a bounded predicate polytope')
+        if lambda_lower > lambda_upper:
+            if lambda_lower <= lambda_upper + 10.0 * feasibility_tol:
+                return 0.0, 0.0
+            raise RuntimeError('hit-and-run encountered an empty line interval')
+        return lambda_lower, lambda_upper
+
+class GetSatisfactionFraction_for_RNN(GetSatisfactionFraction):
+    """Satisfaction fraction for one RNN ReLU decision trace( only when mixed RI case coours in RNN).
+
+    Assumption:
+        R is one coherent ReLU branch trace: [R0, R1, ..., RT].
+        The last Star R[-1] contains the full shared predicate space for that
+        branch, including all predicate variables and accumulated constraints.
+
+    Robustness interval computation uses the original RNN trace.  Satisfaction
+    fraction computation first converts the trace to a shared-predicate trace,
+    then reuses the original GetSatisfactionFraction implementation.
+    """
+
+    def getBaseStar(self):
+        """Return R[-1], the final RNN branch Star defining the shared predicate space.
+
+        Used for: exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation.
+        """
+        base_star = self.R[-1]
+        if isinstance(base_star, tuple):
+            base_star = list(base_star)
+        if isinstance(base_star, list):
+            if len(base_star) != 1:
+                raise RuntimeError('R[-1] should contain one base Star')
+            base_star = base_star[0]
+        if not isinstance(base_star, Star):
+            raise RuntimeError('R[-1] should be a Star')
+        return base_star
+
+    def getRNNSatisfactionFraction(self):
+        """Compute RNN satisfaction fraction using R[-1] as the shared alpha space.
+
+        Used for: robustness interval, exact robustness interval (MILP), exact satisfaction fraction, sampling satisfaction fraction, Chebyshev-ball computation.
+        """
+        expr = self.expanded_formula.expr
+        robustness_interval = GetRobustnessInterval(
+            self.R, self.lp_solver, strict_errors=True
+        )
+        rho_lb, rho_ub = robustness_interval.getRobustnessInterval(expr)
+
+        if robustness_interval.isEmptyRobustnessInterval((rho_lb, rho_ub)):
+            return {
+                'method': 'empty_formula',
+                'rho_lb': np.nan,
+                'rho_ub': np.nan,
+                'satisfying_fraction': 0.0,
+                'trace_feasible': True,
+            }
+
+        result = {
+            'method': None,
+            'rho_lb': rho_lb,
+            'rho_ub': rho_ub,
+            'satisfying_fraction': None,
+            'trace_feasible': True,
+        }
+        print("Robustness results: lb ={}, ub ={}".format(rho_lb, rho_ub))
+
+        if rho_lb >= 0.0:
+            result['method'] = 'robustness'
+            result['satisfying_fraction'] = 1.0
+            return result
+        if rho_ub < 0.0:
+            result['method'] = 'robustness'
+            result['satisfying_fraction'] = 0.0
+            return result
+
+        original_trace = self.R
+        self.R = self.constructSharedPredicateTrace()
+        try:
+            if self.compute_exact_robustness:
+                self.addExactRobustnessInterval(result)
+                if self.isFiniteInterval(
+                        result.get('exact_rho_lb'),
+                        result.get('exact_rho_ub')):
+                    exact_lb = result['exact_rho_lb']
+                    exact_ub = result['exact_rho_ub']
+                    if exact_lb >= 0.0:
+                        result['method'] = 'exact_robustness'
+                        result['satisfying_fraction'] = 1.0
+                        return result
+                    if exact_ub < 0.0:
+                        result['method'] = 'exact_robustness'
+                        result['satisfying_fraction'] = 0.0
+                        return result
+
+            method = 'exact' if self.method is None else self.method
+            if method == 'exact':
+                result['method'] = 'exact'
+                result['satisfying_fraction'] = self.computeSatFractionExact()
+            elif method == 'sampling':
+                result['method'] = 'sampling'
+                result.update(self.computeSatFractionSampling())
+
+            if self.shouldComputeRNNRegionBalls(result):
+                result.update(self.computeChebyshevRegionBounds())
+        finally:
+            self.R = original_trace
+
+        return result
+
+    def isFiniteInterval(self, lower_bound, upper_bound):
+        """Return True if both interval bounds are finite numbers.
+
+        Used for: exact robustness interval (MILP), Chebyshev-ball computation.
+        """
+        return (
+            lower_bound is not None
+            and upper_bound is not None
+            and np.isfinite(lower_bound)
+            and np.isfinite(upper_bound)
+        )
+
+    def shouldComputeRNNRegionBalls(self, result):
+        """Run Chebyshev balls for every unresolved RNN mixed case.
+
+        """
+        if not self.compute_region_balls or result.get('method') != 'sampling':
+            return False
+
+        if self.isFiniteInterval(
+                result.get('exact_rho_lb'),
+                result.get('exact_rho_ub')):
+            lower_bound = result['exact_rho_lb']
+            upper_bound = result['exact_rho_ub']
+        else:
+            lower_bound = result.get('rho_lb')
+            upper_bound = result.get('rho_ub')
+
+        if not self.isFiniteInterval(lower_bound, upper_bound):
+            return False
+        return lower_bound < 0.0 <= upper_bound
+
+    def constructSharedPredicateTrace(self):
+        """Pad each R[t] so it uses the final Star R[-1] predicate variables.
+
+        Used for: RNN shared predicate trace.
+        """
+        base_star = self.getSingleStar(self.R[-1], 'R[-1]')
+        shared_trace = []
+
+        for time_idx, reachable_set in enumerate(self.R):
+            current_set = self.getSingleStar(
+                reachable_set,
+                'R[{}]'.format(time_idx)
+            )
+            if current_set.nVars == base_star.nVars:
+                shared_trace.append(current_set)
+            else:
+                shared_trace.append(self.padStarToSharedPredicateSpace(
+                    current_set,
+                    base_star,
+                    time_idx
+                ))
+
+        return shared_trace
+
+    def getSingleStar(self, reachable_set, context):
+        """Return the single Star stored at one time step.
+
+        Used for: RNN shared predicate trace.
+        """
+        if isinstance(reachable_set, tuple):
+            reachable_set = list(reachable_set)
+        if isinstance(reachable_set, list):
+            if len(reachable_set) == 0:
+                raise RuntimeError('{} is an empty Star set'.format(context))
+            if len(reachable_set) != 1:
+                raise RuntimeError('{} should contain one Star set'.format(context))
+            reachable_set = reachable_set[0]
+        if not isinstance(reachable_set, Star):
+            raise RuntimeError('{} should be a Star'.format(context))
+        return reachable_set
+
+    def padStarToSharedPredicateSpace(self, star_set, base_star, time_idx):
+        """Pad one earlier RNN Star to the predicate dimension of R[-1].
+
+        Used for: RNN shared predicate trace.
+        """
+        if star_set.nVars > base_star.nVars:
+            raise RuntimeError(
+                'R[{}] has more predicate variables than R[-1]'.format(time_idx)
+            )
+
+        V = np.zeros((star_set.dim, base_star.nVars + 1))
+        V[:, 0] = star_set.V[:, 0]
+        V[:, 1:star_set.nVars + 1] = star_set.V[:, 1:]
+
+        C = np.array([])
+        d = np.array([])
+        if len(star_set.C) != 0:
+            C = np.zeros((star_set.C.shape[0], base_star.nVars))
+            C[:, :star_set.nVars] = star_set.C
+            d = star_set.d
+
+        return Star(V, C, d, base_star.pred_lb, base_star.pred_ub)
+
+
+class GetChebyshevRegionBound(object):
+    """Certified lower bounds on satisfaction/violation region fractions via Chebyshev balls.
+
+    For a mixed robustness case, find one satisfying (or violating) predicate point
+    alpha by exact robustness MILP, build the convex truth region around alpha,
+    inscribe the largest Euclidean ball, and lower bound the region fraction by
+    volume(ball) / volume(base predicate bounding box).
+
+    """
+
+    def __init__(self, checker):
+        """
+        Args:
+            checker: GetSatisfactionFraction (or GetSatisfactionFraction_for_RNN) object.
+
+        """
+        if not isinstance(checker, GetSatisfactionFraction):
+            raise RuntimeError('checker should be a GetSatisfactionFraction object')
+        self.checker = checker
+        self.R = checker.R
+        self.expanded_formula = checker.expanded_formula
+        self.error = checker.error
+
+    def computeChebyshevRegionBounds(self):
+        """Certify lower volume-fraction bounds for satisfaction and violation regions.
+
+        """
+        base_star = self.checker.getBaseStar()
+        base_A, base_b = self.checker.getBasePredicateConstraints(base_star)
         result = {}
         result.update(
             self.computeChebyshevTruthRegionBound(
@@ -1089,6 +1682,7 @@ class GetSatisfactionFraction(object):
     def computeChebyshevTruthRegionBound(
             self, base_star, base_A, base_b, desired_truth=True, prefix='sat'):
         """Build one active truth-region polytope and find its largest inscribed ball."""
+        
         default_result = {
             '{}_ball_found'.format(prefix): False,
             '{}_ball_radius'.format(prefix): 0.0,
@@ -1143,8 +1737,8 @@ class GetSatisfactionFraction(object):
 
     def findFormulaTruthPoint(
             self, expr, base_star, base_A, base_b, desired_truth=True):
-        """Find one satisfying or violating alpha by exact robustness MILP."""
-        rho_value, alpha = self.optimizeFormulaRobustnessMILP(
+        """Find one satisfying or violating alpha by exact robustness MILP. """
+        rho_value, alpha = self.checker.optimizeFormulaRobustnessMILP(
             expr,
             base_star,
             base_A,
@@ -1161,6 +1755,7 @@ class GetSatisfactionFraction(object):
     def getFormulaTruthRegionConstraints(
             self, base_star, expr, alpha, desired_truth=True):
         """Return linear constraints for one active formula truth region."""
+
         op, subformulas = expr
 
         if op == 'AP':
@@ -1230,7 +1825,8 @@ class GetSatisfactionFraction(object):
     def getAtomicTruthRegionConstraints(
             self, base_star, atomic_predicate, desired_truth=True):
         """Return alpha constraints for an atomic predicate being true or false."""
-        C, d = self.getAtomicPredicateConstraints(base_star, atomic_predicate)
+
+        C, d = self.checker.getAtomicPredicateConstraints(base_star, atomic_predicate)
         if C is None or d is None:
             return np.zeros((0, base_star.nVars)), np.zeros(0)
 
@@ -1253,124 +1849,13 @@ class GetSatisfactionFraction(object):
 
     def evaluateFormulaRobustnessAtAlpha(self, base_star, expr, alpha):
         """Evaluate rho_phi(alpha) at one predicate point."""
+
         alpha = np.asarray(alpha, dtype=float).reshape(1, -1)
         return float(self.evaluateFormulaRobustnessSampling(base_star, expr, alpha)[0])
 
-    def combineConstraintSets(self, constraint_sets, n_vars):
-        """Combine multiple linear constraint systems."""
-        A_parts = []
-        b_parts = []
-        for A, b in constraint_sets:
-            if A is None or b is None:
-                continue
-            A = np.asarray(A, dtype=float)
-            b = np.asarray(b, dtype=float).reshape(-1)
-            if A.shape[0] == 0:
-                continue
-            A_parts.append(A)
-            b_parts.append(b)
-
-        if len(A_parts) == 0:
-            return np.zeros((0, n_vars)), np.zeros(0)
-        return np.vstack(A_parts), np.hstack(b_parts)
-
-    def computeChebyshevCenter(self, A, b):
-        """Return the center and radius of the largest Euclidean ball in A alpha <= b."""
-        A = np.asarray(A, dtype=float)
-        b = np.asarray(b, dtype=float).reshape(-1)
-        A, b = self.normalizeLinearConstraints(A, b, self.error)
-        if A.shape[0] == 0:
-            return 0.0, np.zeros(A.shape[1])
-
-        m, n = A.shape
-        row_norm = np.linalg.norm(A, axis=1)
-        objective = np.hstack((np.zeros(n), -1.0))
-        A_ub = np.hstack((A, row_norm.reshape(m, 1)))
-        bounds = [(None, None)] * n + [(0.0, None)]
-        res = linprog(objective, A_ub=A_ub, b_ub=b, bounds=bounds, method='highs')
-        if not res.success:
-            return 0.0, None
-        return float(max(0.0, res.x[-1])), res.x[:n]
-
-    def computeBallLogFractionLowerBound(self, base_star, base_A, base_b, radius):
-        """Lower bound region fraction by volume(ball) / volume(base bounding box)."""
-        n_vars = base_A.shape[1]
-        if n_vars == 0:
-            return 0.0
-        if radius <= 0.0:
-            return -np.inf
-
-        pred_lb = np.asarray(base_star.pred_lb, dtype=float).reshape(-1)
-        pred_ub = np.asarray(base_star.pred_ub, dtype=float).reshape(-1)
-        box_width = np.maximum(pred_ub - pred_lb, 0.0)
-        if np.any(box_width <= self.error):
-            box_width = self.getConstraintBoundingBoxWidth(base_A, base_b)
-        if np.any(box_width <= self.error):
-            return -np.inf
-
-        log_unit_ball = 0.5 * n_vars * np.log(np.pi) - math.lgamma(0.5 * n_vars + 1.0)
-        log_ball_volume = log_unit_ball + n_vars * np.log(radius)
-        log_box_volume = float(np.sum(np.log(box_width)))
-        return float(log_ball_volume - log_box_volume)
-
-    def getConstraintBoundingBoxWidth(self, A, b):
-        """Compute coordinate-wise polytope widths by LP."""
-        A = np.asarray(A, dtype=float)
-        b = np.asarray(b, dtype=float).reshape(-1)
-        n_vars = A.shape[1]
-        widths = []
-        for var_idx in range(n_vars):
-            objective = np.zeros(n_vars)
-            objective[var_idx] = 1.0
-            min_res = linprog(
-                objective,
-                A_ub=A,
-                b_ub=b,
-                bounds=[(None, None)] * n_vars,
-                method='highs'
-            )
-            max_res = linprog(
-                -objective,
-                A_ub=A,
-                b_ub=b,
-                bounds=[(None, None)] * n_vars,
-                method='highs'
-            )
-            if not min_res.success or not max_res.success:
-                return np.zeros(n_vars)
-            widths.append((-max_res.fun) - min_res.fun)
-        return np.asarray(widths, dtype=float)
-
-    def evaluateFormulaVolumeSampling(self, base_star, expr, samples):
-        """Evaluate an expanded formula tree on predicate-space samples."""
-        op, subformulas = expr
-
-        if op == 'AP':
-            C, d = self.getAtomicPredicateConstraints(base_star, subformulas)
-            if C is None or d is None:
-                return np.zeros(samples.shape[0], dtype=bool)
-            return np.all(
-                C @ samples.T <= d[:, np.newaxis] + self.error,
-                axis=0
-            )
-
-        values= []
-        for sub_expr in subformulas:
-            value = self.evaluateFormulaVolumeSampling(base_star, sub_expr, samples)
-            values.append(value)
-
-        if op == 'NOT':
-            if len(values) != 1:
-                raise RuntimeError('NOT operator should have exactly one subformula')
-            return np.logical_not(values[0])
-        if op == 'AND':
-            return np.logical_and.reduce(values)
-        if op == 'OR':
-            return np.logical_or.reduce(values)
-        raise RuntimeError('Unknown expanded expression operator {}'.format(op))
-
     def evaluateFormulaRobustnessSampling(self, base_star, expr, samples):
         """Evaluate quantitative robustness rho_phi(alpha) on sampled alpha points."""
+
         op, subformulas = expr
 
         if op == 'AP':
@@ -1393,6 +1878,7 @@ class GetSatisfactionFraction(object):
 
     def evaluateAtomicRobustnessSampling(self, base_star, atomic_predicate, samples):
         """Evaluate atomic robustness b - A*x[t] on sampled alpha points."""
+
         if not isinstance(atomic_predicate, AtomicPredicate):
             raise RuntimeError('Missing an AtomicPredicate')
 
@@ -1425,418 +1911,91 @@ class GetSatisfactionFraction(object):
         predicate_values = sampled_states @ atomic_predicate.A.reshape(-1)
         return float(np.asarray(atomic_predicate.b).reshape(-1)[0]) - predicate_values
 
-    def computeBaseVolumeByHalfspace(self, A, b):
-        """Deterministically compute low-dimensional polytope volume from halfspaces."""
+    def combineConstraintSets(self, constraint_sets, n_vars):
+        """Combine multiple linear constraint systems."""
+
+        A_parts = []
+        b_parts = []
+        for A, b in constraint_sets:
+            if A is None or b is None:
+                continue
+            A = np.asarray(A, dtype=float)
+            b = np.asarray(b, dtype=float).reshape(-1)
+            if A.shape[0] == 0:
+                continue
+            A_parts.append(A)
+            b_parts.append(b)
+
+        if len(A_parts) == 0:
+            return np.zeros((0, n_vars)), np.zeros(0)
+        return np.vstack(A_parts), np.hstack(b_parts)
+
+    def computeChebyshevCenter(self, A, b):
+        """Return the center and radius of the largest Euclidean ball in A alpha <= b."""
+
         A = np.asarray(A, dtype=float)
         b = np.asarray(b, dtype=float).reshape(-1)
-        n_vars = A.shape[1]
-        error = getattr(self, 'error', 1e-10)
+        A, b = self.checker.normalizeLinearConstraints(A, b, self.error)
+        if A.shape[0] == 0:
+            return 0.0, np.zeros(A.shape[1])
 
-        if n_vars == 0:
-            return 1.0
-        if n_vars == 1:
-            lower = -np.inf
-            upper = np.inf
-            for row, bound in zip(A[:, 0], b):
-                if abs(row) <= error:
-                    if bound < -error:
-                        return 0.0
-                elif row > 0.0:
-                    upper = min(upper, bound / row)
-                else:
-                    lower = max(lower, bound / row)
-            if not np.isfinite(lower) or not np.isfinite(upper):
-                return None
-            return max(0.0, upper - lower)
-
-        try:
-            interior_point = self.findFeasiblePoint(A, b, feasibility_tol=error)
-        except RuntimeError:
-            return 0.0
-
-        slack = b - A @ interior_point
-        if np.min(slack) <= error:
-            return None
-
-        halfspaces = np.hstack((A, -b.reshape(-1, 1)))
-        try:
-            intersections = HalfspaceIntersection(halfspaces, interior_point).intersections
-            if intersections.shape[0] <= n_vars:
-                return 0.0
-            return float(ConvexHull(intersections).volume)
-        except (QhullError, ValueError, RuntimeError):
-            return None
-
-    def getAtomicPredicateConstraints(self, base_star, atomic_predicate):
-        if not isinstance(atomic_predicate, AtomicPredicate):
-            raise RuntimeError('Missing an AtomicPredicate')
-
-        time_idx = 0 if atomic_predicate.t is None else atomic_predicate.t
-
-        if time_idx < 0 or time_idx >= len(self.R):
-            raise RuntimeError('invalid time t={}'.format(time_idx))
-
-        current_set = self.R[time_idx]
-        context = 'reachable set at time {}'.format(time_idx)
-        if isinstance(current_set, tuple):
-            current_set = list(current_set)
-        if isinstance(current_set, list):
-            if len(current_set) == 0:
-                return None, None
-            if len(current_set) != 1:
-                raise RuntimeError(
-                    '{} supports one Star set per time step'.format(context)
-                )
-            current_set = current_set[0]
-
-        if not isinstance(current_set, Star):
-            return None, None
-        assert current_set.nVars == base_star.nVars, (
-            'reachable set at time {} does not use the shared alpha dimension'
-            .format(time_idx)
-        )
-
-        C = np.matmul(
-            atomic_predicate.A.reshape(1, -1),
-            current_set.V[:, 1:]
-        ).reshape(1, -1)
-        d = atomic_predicate.b - np.matmul(
-            atomic_predicate.A.reshape(1, -1),
-            current_set.V[:, 0]
-        )
-        d = d.reshape(-1)
-
-        if len(current_set.C) != 0:
-            C = np.vstack((C, current_set.C))
-            d = np.hstack((d, current_set.d))
-
-        return C, d
-
-    def getBasePredicateConstraints(self, base_star):
-        base_A = []
-        base_b = []
-        if len(base_star.C) != 0:
-            base_A.append(np.asarray(base_star.C, dtype=float))
-            base_b.append(np.asarray(base_star.d, dtype=float).reshape(-1))
-        base_A.append(np.eye(base_star.nVars))
-        base_b.append(np.asarray(base_star.pred_ub, dtype=float).reshape(-1))
-        base_A.append(-np.eye(base_star.nVars))
-        base_b.append(-np.asarray(base_star.pred_lb, dtype=float).reshape(-1))
-        base_A = np.vstack(base_A)
-        base_b = np.hstack(base_b)
-        return base_A, base_b
-
-    def findFeasiblePoint(self, A, b, feasibility_tol=None):
-        """Find a feasible point inside the polytope."""
-        if feasibility_tol is None:
-            feasibility_tol = self.error
-        A = np.asarray(A, dtype=float)
-        b = np.asarray(b, dtype=float).reshape(-1)
         m, n = A.shape
         row_norm = np.linalg.norm(A, axis=1)
         objective = np.hstack((np.zeros(n), -1.0))
         A_ub = np.hstack((A, row_norm.reshape(m, 1)))
         bounds = [(None, None)] * n + [(0.0, None)]
         res = linprog(objective, A_ub=A_ub, b_ub=b, bounds=bounds, method='highs')
-        if res.success and np.all(A @ res.x[:n] <= b + feasibility_tol):
-            return res.x[:n]
+        if not res.success:
+            return 0.0, None
+        return float(max(0.0, res.x[-1])), res.x[:n]
 
-        res = linprog(
-            np.zeros(n),
-            A_ub=A,
-            b_ub=b,
-            bounds=[(None, None)] * n,
-            method='highs'
-        )
-        if res.success and np.all(A @ res.x <= b + feasibility_tol):
-            return res.x
-        raise RuntimeError('could not find a feasible point in shared predicate space')
+    def computeBallLogFractionLowerBound(self, base_star, base_A, base_b, radius):
+        """Lower bound region fraction by volume(ball) / volume(base bounding box)."""
 
-    def hitAndRunSampling(self, A, b, num_samples=None, seed=None, burn_in=None, thinning=None,
-            feasibility_tol=None):
-        """ Uniform hit-and-run sampler for bounded polytopes A*alpha <= b.
-            step 1. Find one feasible starting point alpha_0 inside the polytope.
-            step 2. Pick a random direction (u) through the current point.
-            step 3. Find the interval of lambda values that keeps the point inside the polytope: A alpha_k + lambda A u <= b
-            step 4. Sample random point uniformly on that interval and move to the next point.
-            step 5. Repeat steps 2-4.
-            step 6. Discard the first burn_in steps.
-            step 7. Keep every thinning-th sample.
-            """
-        if num_samples is None:
-            num_samples = self.num_samples
-        if seed is None:
-            seed = self.seed
-        if thinning is None:
-            thinning = self.thinning
-        if feasibility_tol is None:
-            feasibility_tol = self.error
-
-        A = np.asarray(A, dtype=float)
-        b = np.asarray(b, dtype=float).reshape(-1)
-        if A.ndim != 2:
-            raise RuntimeError('A should be a 2D numpy array')
-        if A.shape[0] != b.shape[0]:
-            raise RuntimeError('A and b should have the same number of constraints')
-        A, b = self.normalizeLinearConstraints(A, b, feasibility_tol)
-
-        n_vars = A.shape[1]
+        n_vars = base_A.shape[1]
         if n_vars == 0:
-            return np.zeros((num_samples, 0))
+            return 0.0
+        if radius <= 0.0:
+            return -np.inf
 
-        rng = np.random.default_rng(seed)
-        alpha = self.findFeasiblePoint(A, b, feasibility_tol=feasibility_tol)  # step 1: find a feasible starting point
-        if burn_in is None:
-            burn_in = max(100, 10 * n_vars)
-        if burn_in < 0:
-            raise RuntimeError('burn_in should be nonnegative')
+        pred_lb = np.asarray(base_star.pred_lb, dtype=float).reshape(-1)
+        pred_ub = np.asarray(base_star.pred_ub, dtype=float).reshape(-1)
+        box_width = np.maximum(pred_ub - pred_lb, 0.0)
+        if np.any(box_width <= self.error):
+            box_width = self.getConstraintBoundingBoxWidth(base_A, base_b)
+        if np.any(box_width <= self.error):
+            return -np.inf
 
-        samples = []
-        total_steps = burn_in + num_samples * thinning
-        for step in range(total_steps): # step 5: Repeat
-            direction = rng.normal(size=n_vars) # step 2: pick a random direction
-            direction_norm = np.linalg.norm(direction)
-            while direction_norm == 0.0:
-                direction = rng.normal(size=n_vars)
-                direction_norm = np.linalg.norm(direction)
-            direction = direction / direction_norm
+        log_unit_ball = 0.5 * n_vars * np.log(np.pi) - math.lgamma(0.5 * n_vars + 1.0)
+        log_ball_volume = log_unit_ball + n_vars * np.log(radius)
+        log_box_volume = float(np.sum(np.log(box_width)))
+        return float(log_ball_volume - log_box_volume)
 
-            lambda_lower, lambda_upper = self.getLineInterval(
-                A,
-                b,
-                alpha,
-                direction,
-                feasibility_tol=feasibility_tol
-            )
-
-            alpha = alpha + rng.uniform(lambda_lower, lambda_upper) * direction # step 4: sample random point uniformly on that interval and move to the next point
-            if step >= burn_in and (step - burn_in) % thinning == 0: # step 6: Discard the first burn_in steps and step 7: Keep every thinning-th sample
-                samples.append(alpha.copy())
-
-        return np.asarray(samples[:num_samples])
-
-    def normalizeLinearConstraints(self, A, b, feasibility_tol=None):
-        """Normalize rows of A*alpha <= b without changing the polytope."""
-        if feasibility_tol is None:
-            feasibility_tol = self.error
+    def getConstraintBoundingBoxWidth(self, A, b):
+        """Compute coordinate-wise polytope widths by LP."""
 
         A = np.asarray(A, dtype=float)
         b = np.asarray(b, dtype=float).reshape(-1)
-        if A.ndim != 2:
-            raise RuntimeError('A should be a 2D numpy array')
-        if A.shape[0] != b.shape[0]:
-            raise RuntimeError('A and b should have the same number of constraints')
-
-        row_norm = np.linalg.norm(A, axis=1)
-        nonzero_rows = row_norm > feasibility_tol
-        zero_rows = np.logical_not(nonzero_rows)
-        if np.any(zero_rows) and np.any(b[zero_rows] < -feasibility_tol):
-            raise RuntimeError('linear constraint system contains infeasible zero rows')
-        if not np.any(nonzero_rows):
-            return np.zeros((0, A.shape[1])), np.zeros(0)
-
-        normalized_A = A[nonzero_rows] / row_norm[nonzero_rows, np.newaxis]
-        normalized_b = b[nonzero_rows] / row_norm[nonzero_rows]
-        return normalized_A, normalized_b
-
-    def getLineInterval(self, A, b, alpha, direction, feasibility_tol=None):
-        """Return the feasible lambda interval for alpha + lambda * direction."""
-        if feasibility_tol is None:
-            feasibility_tol = self.error
-
-        A_u = A @ direction
-        right_side = b - A @ alpha
-        lambda_lower = -np.inf
-        lambda_upper = np.inf
-
-        positive = A_u > feasibility_tol
-        negative = A_u < -feasibility_tol
-        if np.any(positive):
-            lambda_upper = min(lambda_upper, np.min(right_side[positive] / A_u[positive]))
-        if np.any(negative):
-            lambda_lower = max(lambda_lower, np.max(right_side[negative] / A_u[negative]))
-        if not np.isfinite(lambda_lower) or not np.isfinite(lambda_upper):
-            raise RuntimeError('hit-and-run requires a bounded predicate polytope')
-        if lambda_lower > lambda_upper:
-            if lambda_lower <= lambda_upper + 10.0 * feasibility_tol:
-                return 0.0, 0.0
-            raise RuntimeError('hit-and-run encountered an empty line interval')
-        return lambda_lower, lambda_upper
-
-
-class GetSatisfactionFraction_for_RNN(GetSatisfactionFraction):
-    """Satisfaction fraction for one RNN ReLU decision trace( only when mixed RI case coours in RNN).
-
-    Assumption:
-        R is one coherent ReLU branch trace: [R0, R1, ..., RT].
-        The last Star R[-1] contains the full shared predicate space for that
-        branch, including all predicate variables and accumulated constraints.
-
-    Robustness interval computation uses the original RNN trace.  Satisfaction
-    fraction computation first converts the trace to a shared-predicate trace,
-    then reuses the original GetSatisfactionFraction implementation.
-    """
-
-    def getBaseStar(self):
-        """Return R[-1], the final RNN branch Star defining the shared predicate space."""
-        base_star = self.R[-1]
-        if isinstance(base_star, tuple):
-            base_star = list(base_star)
-        if isinstance(base_star, list):
-            if len(base_star) != 1:
-                raise RuntimeError('R[-1] should contain one base Star')
-            base_star = base_star[0]
-        if not isinstance(base_star, Star):
-            raise RuntimeError('R[-1] should be a Star')
-        return base_star
-
-    def getRNNSatisfactionFraction(self):
-        """Compute RNN satisfaction fraction using R[-1] as the shared alpha space."""
-        expr = self.expanded_formula.expr
-        robustness_interval = GetRobustnessInterval(
-            self.R, self.lp_solver, strict_errors=True
-        )
-        rho_lb, rho_ub = robustness_interval.getRobustnessInterval(expr)
-
-        if robustness_interval.isEmptyRobustnessInterval((rho_lb, rho_ub)):
-            return {
-                'method': 'empty_formula',
-                'rho_lb': np.nan,
-                'rho_ub': np.nan,
-                'satisfying_fraction': 0.0,
-                'trace_feasible': True,
-            }
-
-        result = {
-            'method': None,
-            'rho_lb': rho_lb,
-            'rho_ub': rho_ub,
-            'satisfying_fraction': None,
-            'trace_feasible': True,
-        }
-        print("Robustness results: lb ={}, ub ={}".format(rho_lb, rho_ub))
-
-        if rho_lb >= 0.0:
-            result['method'] = 'robustness'
-            result['satisfying_fraction'] = 1.0
-            return result
-        if rho_ub < 0.0:
-            result['method'] = 'robustness'
-            result['satisfying_fraction'] = 0.0
-            return result
-
-        original_trace = self.R
-        self.R = self.constructSharedPredicateTrace()
-        try:
-            if self.compute_exact_robustness:
-                self.addExactRobustnessInterval(result)
-                if self.isFiniteInterval(
-                        result.get('exact_rho_lb'),
-                        result.get('exact_rho_ub')):
-                    exact_lb = result['exact_rho_lb']
-                    exact_ub = result['exact_rho_ub']
-                    if exact_lb >= 0.0:
-                        result['method'] = 'exact_robustness'
-                        result['satisfying_fraction'] = 1.0
-                        return result
-                    if exact_ub < 0.0:
-                        result['method'] = 'exact_robustness'
-                        result['satisfying_fraction'] = 0.0
-                        return result
-
-            method = 'exact' if self.method is None else self.method
-            if method == 'exact':
-                result['method'] = 'exact'
-                result['satisfying_fraction'] = self.computeSatFractionExact()
-            elif method == 'sampling':
-                result['method'] = 'sampling'
-                result.update(self.computeSatFractionSampling())
-
-            if self.shouldComputeRNNRegionBalls(result):
-                result.update(self.computeChebyshevRegionBounds())
-        finally:
-            self.R = original_trace
-
-        return result
-
-    def isFiniteInterval(self, lower_bound, upper_bound):
-        """Return True if both interval bounds are finite numbers."""
-        return (
-            lower_bound is not None
-            and upper_bound is not None
-            and np.isfinite(lower_bound)
-            and np.isfinite(upper_bound)
-        )
-
-    def shouldComputeRNNRegionBalls(self, result):
-        """Run Chebyshev balls for every unresolved RNN mixed case."""
-        if not self.compute_region_balls or result.get('method') != 'sampling':
-            return False
-
-        if self.isFiniteInterval(
-                result.get('exact_rho_lb'),
-                result.get('exact_rho_ub')):
-            lower_bound = result['exact_rho_lb']
-            upper_bound = result['exact_rho_ub']
-        else:
-            lower_bound = result.get('rho_lb')
-            upper_bound = result.get('rho_ub')
-
-        if not self.isFiniteInterval(lower_bound, upper_bound):
-            return False
-        return lower_bound < 0.0 <= upper_bound
-
-    def constructSharedPredicateTrace(self):
-        """Pad each R[t] so it uses the final Star R[-1] predicate variables."""
-        base_star = self.getSingleStar(self.R[-1], 'R[-1]')
-        shared_trace = []
-
-        for time_idx, reachable_set in enumerate(self.R):
-            current_set = self.getSingleStar(
-                reachable_set,
-                'R[{}]'.format(time_idx)
+        n_vars = A.shape[1]
+        widths = []
+        for var_idx in range(n_vars):
+            objective = np.zeros(n_vars)
+            objective[var_idx] = 1.0
+            min_res = linprog(
+                objective,
+                A_ub=A,
+                b_ub=b,
+                bounds=[(None, None)] * n_vars,
+                method='highs'
             )
-            if current_set.nVars == base_star.nVars:
-                shared_trace.append(current_set)
-            else:
-                shared_trace.append(self.padStarToSharedPredicateSpace(
-                    current_set,
-                    base_star,
-                    time_idx
-                ))
-
-        return shared_trace
-
-    def getSingleStar(self, reachable_set, context):
-        """Return the single Star stored at one time step."""
-        if isinstance(reachable_set, tuple):
-            reachable_set = list(reachable_set)
-        if isinstance(reachable_set, list):
-            if len(reachable_set) == 0:
-                raise RuntimeError('{} is an empty Star set'.format(context))
-            if len(reachable_set) != 1:
-                raise RuntimeError('{} should contain one Star set'.format(context))
-            reachable_set = reachable_set[0]
-        if not isinstance(reachable_set, Star):
-            raise RuntimeError('{} should be a Star'.format(context))
-        return reachable_set
-
-    def padStarToSharedPredicateSpace(self, star_set, base_star, time_idx):
-        """Pad one earlier RNN Star to the predicate dimension of R[-1]."""
-        if star_set.nVars > base_star.nVars:
-            raise RuntimeError(
-                'R[{}] has more predicate variables than R[-1]'.format(time_idx)
+            max_res = linprog(
+                -objective,
+                A_ub=A,
+                b_ub=b,
+                bounds=[(None, None)] * n_vars,
+                method='highs'
             )
-
-        V = np.zeros((star_set.dim, base_star.nVars + 1))
-        V[:, 0] = star_set.V[:, 0]
-        V[:, 1:star_set.nVars + 1] = star_set.V[:, 1:]
-
-        C = np.array([])
-        d = np.array([])
-        if len(star_set.C) != 0:
-            C = np.zeros((star_set.C.shape[0], base_star.nVars))
-            C[:, :star_set.nVars] = star_set.C
-            d = star_set.d
-
-        return Star(V, C, d, base_star.pred_lb, base_star.pred_ub)
+            if not min_res.success or not max_res.success:
+                return np.zeros(n_vars)
+            widths.append((-max_res.fun) - min_res.fun)
+        return np.asarray(widths, dtype=float)

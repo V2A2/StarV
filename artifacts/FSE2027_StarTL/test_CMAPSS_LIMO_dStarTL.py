@@ -355,13 +355,123 @@ def evaluate_branch_star_trace_worker(args):
     return evaluate_branch_star_trace(*args)
 
 
+def estimate_branch_volume_weights(
+        branches, num_samples=100000, seed=0, batch_size=10000):
+    """Estimate branch weights w_j = Vol(P_j) / sum_k Vol(P_k) for Eq. (15).
+
+    Each branch predicate polytope P_j is given by its final Star R[-1]
+    (C alpha <= d, pred_lb <= alpha <= pred_ub) in the shared predicate space.
+    Exact polytope volume is impractical in this high-dimensional space, so
+    alpha is sampled uniformly from the bounding box of all branch predicate
+    boxes, and Vol(P_j) is proportional to the number of samples inside P_j.
+    Exact ReLU splitting makes the P_j disjoint up to zero-volume boundaries,
+    so each sample is assigned to the first branch that contains it.
+
+    Returns:
+        weights: array of w_j, summing to 1.
+        coverage: fraction of box samples that fall inside some branch.
+    """
+    base_stars = [star_trace[-1] for star_trace in branches]
+    n_vars = base_stars[0].nVars
+    if any(base_star.nVars != n_vars for base_star in base_stars):
+        raise RuntimeError('all branches should share the same predicate variables')
+
+    pred_lbs = np.array([np.asarray(s.pred_lb, dtype=float).reshape(-1) for s in base_stars])
+    pred_ubs = np.array([np.asarray(s.pred_ub, dtype=float).reshape(-1) for s in base_stars])
+    box_lb = pred_lbs.min(axis=0)
+    box_ub = pred_ubs.max(axis=0)
+
+    branch_polytopes = []
+    for branch_id, base_star in enumerate(base_stars):
+        # skip the box test when the branch box equals the sampling box
+        tight_box = not (
+            np.array_equal(pred_lbs[branch_id], box_lb)
+            and np.array_equal(pred_ubs[branch_id], box_ub)
+        )
+        if len(base_star.C) != 0:
+            C = np.asarray(base_star.C, dtype=float)
+            d = np.asarray(base_star.d, dtype=float).reshape(-1)
+        else:
+            C, d = None, None
+        branch_polytopes.append((tight_box, C, d))
+
+    rng = np.random.default_rng(seed)
+    counts = np.zeros(len(base_stars))
+    n_covered = 0
+    remaining = num_samples
+    while remaining > 0:
+        batch = min(batch_size, remaining)
+        remaining -= batch
+        samples = rng.uniform(box_lb, box_ub, size=(batch, n_vars))
+        unassigned = np.arange(batch)
+        for branch_id, (tight_box, C, d) in enumerate(branch_polytopes):
+            if unassigned.size == 0:
+                break
+            points = samples[unassigned]
+            inside = np.ones(unassigned.size, dtype=bool)
+            if tight_box:
+                inside &= np.all(
+                    (points >= pred_lbs[branch_id]) & (points <= pred_ubs[branch_id]),
+                    axis=1
+                )
+            if C is not None:
+                inside &= np.all(points @ C.T <= d, axis=1)
+            counts[branch_id] += np.count_nonzero(inside)
+            unassigned = unassigned[~inside]
+        n_covered += batch - unassigned.size
+
+    if counts.sum() == 0:
+        raise RuntimeError('no volume samples fell inside any branch predicate polytope')
+    return counts / counts.sum(), n_covered / float(num_samples)
+
+
+def volume_weighted_mean(values, get_weights):
+    """Eq. (15): sum_j w_j * values_j over branches with finite values.
+
+    If all finite values are equal (e.g. every branch fully satisfies or fully
+    violates), the weighted sum equals that value for any weights, so the
+    branch volumes are not estimated.
+    """
+    values = np.asarray(values, dtype=float)
+    finite = np.isfinite(values)
+    if not np.any(finite):
+        return np.nan
+    if np.all(values[finite] == values[finite][0]):
+        return float(values[finite][0])
+    weights = get_weights()[finite]
+    if weights.sum() <= 0.0:
+        return np.nan
+    return float(np.sum(weights * values[finite]) / weights.sum())
+
+
 def evaluate_specs_on_star_branches(
         branches, specs, spec_names, method='sampling', num_samples=2000,
         seed=0, burn_in=None, thinning=1, lp_solver='linprog', verbose=True,
         compute_exact_robustness=True, compute_region_balls=True,
-        numCores=1):
-    """Evaluate all dStarTL specs over all Star RNN branch traces."""
+        numCores=1, volume_samples=100000, volume_seed=0):
+    """Evaluate all dStarTL specs over all Star RNN branch traces.
+
+    Branch results are combined by the volume-weighted sum of Eq. (15); the
+    branch weights are estimated once (lazily, only if some spec needs them)
+    by estimate_branch_volume_weights.
+    """
     rows = []
+    volume_info = {'weights': None, 'coverage': np.nan, 'time': 0.0}
+
+    def get_branch_weights():
+        if volume_info['weights'] is None:
+            start_volume = time.time()
+            weights, coverage = estimate_branch_volume_weights(
+                branches, num_samples=volume_samples, seed=volume_seed
+            )
+            volume_info.update(
+                weights=weights, coverage=coverage, time=time.time() - start_volume
+            )
+            if verbose:
+                print('Estimated branch volume weights with {} samples '
+                      '(coverage {:.4f}, {:.2f} s)'.format(
+                          volume_samples, coverage, volume_info['time']))
+        return volume_info['weights']
 
     for spec_id, spec in enumerate(specs):
         if verbose:
@@ -494,8 +604,8 @@ def evaluate_specs_on_star_branches(
                         result.get('viol_ball_fraction_lb', 0.0)
                     )
 
-            sat_ball_fraction_lb = float(np.mean(sat_ball_fraction_lbs))
-            viol_ball_fraction_lb = float(np.mean(viol_ball_fraction_lbs))
+            sat_ball_fraction_lb = volume_weighted_mean(sat_ball_fraction_lbs, get_branch_weights)
+            viol_ball_fraction_lb = volume_weighted_mean(viol_ball_fraction_lbs, get_branch_weights)
 
         print("robustness interval bounds: lb ={}, ub ={}".format(
             float(np.nanmin(rho_lbs)) if not np.all(np.isnan(rho_lbs)) else np.nan,
@@ -515,10 +625,7 @@ def evaluate_specs_on_star_branches(
             ),
             'exact_rho_lb': exact_rho_lb,
             'exact_rho_ub': exact_rho_ub,
-            'sat_fraction': (
-                float(np.nanmean(fractions))
-                if not np.all(np.isnan(fractions)) else np.nan
-            ),
+            'sat_fraction': volume_weighted_mean(fractions, get_branch_weights),
             'sat_ball_fraction_lb': sat_ball_fraction_lb,
             'viol_ball_fraction_lb': viol_ball_fraction_lb,
             'num_sat_branches': int(np.sum(sat_mask)),
@@ -527,6 +634,13 @@ def evaluate_specs_on_star_branches(
             'checking_time': checking_time,
         })
 
+    # branch volume weights are shared by all specs, like the reachability time
+    for row in rows:
+        row.update({
+            'branch_volume_samples': volume_samples if volume_info['weights'] is not None else 0,
+            'branch_volume_coverage': volume_info['coverage'],
+            'branch_volume_time': volume_info['time'],
+        })
     return rows
 
 
@@ -610,7 +724,7 @@ def verify_rnn_case_dStarTL(
         method='sampling', num_samples=2000, seed=0, burn_in=None, thinning=1,
         reach_lp_solver='gurobi', check_lp_solver='linprog', verbose=True,
         compute_exact_robustness=True, compute_region_balls=True,
-        numCores=1):
+        numCores=1, volume_samples=100000, volume_seed=0):
     """Run dStarTL extended verification for one RNN benchmark."""
     case_name = case_name.upper()
     all_rows = []
@@ -642,7 +756,9 @@ def verify_rnn_case_dStarTL(
             verbose=verbose,
             compute_exact_robustness=compute_exact_robustness,
             compute_region_balls=compute_region_balls,
-            numCores=numCores
+            numCores=numCores,
+            volume_samples=volume_samples,
+            volume_seed=volume_seed
         )
 
         for row in spec_rows:
@@ -657,7 +773,9 @@ def verify_rnn_case_dStarTL(
                 'num_branches': len(branches),
                 'p_filter': 0.0,
                 'reach_time': reach_time,
-                'verification_time': reach_time + row['checking_time'],
+                'verification_time': (
+                    reach_time + row['checking_time'] + row['branch_volume_time']
+                ),
             })
             all_rows.append(row)
 
@@ -669,7 +787,8 @@ def verify_CMAPSS_LIMO_dStarTL(
         method='sampling', num_samples=2000, seed=0, burn_in=None, thinning=1,
         reach_lp_solver='gurobi', check_lp_solver='linprog', verbose=True,
         save_results=True, compute_exact_robustness=True,
-        compute_region_balls=True, numCores=1):
+        compute_region_balls=True, numCores=1, volume_samples=100000,
+        volume_seed=0):
     """Run the dStarTL extended comparison for CMAPSS and LIMO."""
     if cases is None:
         cases = ['CMAPSS', 'LIMO']
@@ -693,7 +812,9 @@ def verify_CMAPSS_LIMO_dStarTL(
             verbose=verbose,
             compute_exact_robustness=compute_exact_robustness,
             compute_region_balls=compute_region_balls,
-            numCores=numCores
+            numCores=numCores,
+            volume_samples=volume_samples,
+            volume_seed=volume_seed
         ))
 
     print_result_table(rows)
@@ -728,6 +849,9 @@ if __name__ == '__main__':
     compute_exact_robustness = True
     compute_region_balls = True
     numCores = 4
+    # uniform samples for the branch volume weights of Eq. (15)
+    volume_samples = 100000
+    volume_seed = 0
 
     reach_lp_solver = 'gurobi'
     check_lp_solver = 'linprog'
@@ -750,5 +874,7 @@ if __name__ == '__main__':
         save_results=save_results,
         compute_exact_robustness=compute_exact_robustness,
         compute_region_balls=compute_region_balls,
-        numCores=numCores
+        numCores=numCores,
+        volume_samples=volume_samples,
+        volume_seed=volume_seed
     )
